@@ -27,8 +27,11 @@ button,input,select{font:inherit;color:inherit}
 .shell{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px 14px;color:#efe6fa;
   background:linear-gradient(180deg,#3a1663 0%,#22103a 55%,#150a24 100%);border-right:1px solid rgba(255,255,255,.06)}
-.me{display:flex;gap:12px;align-items:center;padding:6px 8px}
-.me .av{width:44px;height:44px;font-size:16px;border:2px solid var(--org)}
+.me{display:flex;gap:12px;align-items:center;padding:8px;width:100%;border:0;background:transparent;color:inherit;text-align:left;border-radius:12px;cursor:pointer;transition:background .15s}
+.me:hover{background:rgba(255,255,255,.07)}
+.me .ver{display:block;font-size:12px;color:#f6b066;font-weight:700;margin-top:2px}
+.pnote{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--pur2);font-size:14px}
+.me .av{width:44px;height:44px;font-size:16px;border:2px solid var(--org);overflow:hidden}
 .me b{display:block;font-size:15px;line-height:1.2}.me small{color:#bba6d6;font-size:13px}
 .evbox{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px}
 .evbox label{display:block;font-size:12px;font-weight:700;color:#bba6d6;margin-bottom:6px}
@@ -252,7 +255,7 @@ td select{min-height:36px;border-radius:8px;border:1px solid var(--line);backgro
 <div id="app" class="shell" hidden>
 <aside class="side" id="side" aria-label="Menú principal">
   <div class="sbrand"><span class="lchip" role="img" aria-label="Logo ACI"></span><span>Capítulo ACI<br>Indoamérica</span></div>
-  <div class="me"><span class="av" id="me-av">?</span><div><b id="me-n"></b><small id="me-r"></small></div></div>
+  <button class="me" id="me" type="button" aria-label="Ver mi perfil"><span class="av" id="me-av">?</span><div><b id="me-n"></b><small id="me-r"></small><span class="ver">Ver mi perfil ›</span></div></button>
   <div class="evbox"><label for="ev">Evento activo</label><select id="ev"><option value="">— Sin evento activo —</option></select><div class="count" id="count"></div></div>
   <nav class="tabs" aria-label="Secciones">
     <p class="grp">General</p>
@@ -455,7 +458,33 @@ function startPoll(){stopPoll();poll=setInterval(()=>{if(document.hidden||busy||
 function stopPoll(){clearInterval(poll)}
 
 /* ---------- encabezado y pestañas ---------- */
-function renderYo(){if(!yo)return;$('#me-n').textContent=yo.nombre;$('#me-r').textContent=yo.rol;$('#me-av').textContent=iniciales(yo.nombre);$('#me-av').style.background=colorDe(yo.nombre);
+function miFicha(){if(!yo)return null;const n=norm(yo.nombre).replace(/\s+/g,' ');
+  return directiva.filter(d=>norm(d.nombre).replace(/\s+/g,' ')===n).sort((a,b)=>String(b.periodo).localeCompare(String(a.periodo)))[0]||null}
+const nombreN=n=>norm(n).replace(/\s+/g,' ');
+function miSocio(){if(!yo)return null;const n=nombreN(yo.nombre);return socios.find(s=>nombreN(s.nombre)===n)||null}
+function miPerfil(){if(!yo)return;menu(false);
+  const m=miFicha(),s=miSocio(),fu=fotoDe(m);
+  const tel=String((m&&m.contacto)||(s&&s.telefono)||'').replace(/\D/g,'');const wa=tel.length===10?'593'+tel.slice(1):'';
+  const row=(lab,val,extra='')=>val?`<div class="frow"><span class="k">${lab}</span><span class="v">${esc(val)}${extra}</span><button class="cp" data-copy="${esc(val)}">Copiar</button></div>`:'';
+  let filas=row('Usuario del sistema',yo.usuario)+row('Rol en el sistema',yo.rol);
+  if(m)filas+=row('Cargo',m.cargo)+row('Período',m.periodo);
+  filas+=row('Correo institucional',(m&&m.correo)||(s&&s.correo))
+    +row('Contacto',(m&&m.contacto)||(s&&s.telefono),wa?` · <a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>`:'')
+    +row('ACI ID',(m&&m.aciNumero)||(s&&s.aciNumero))
+    +row('Usuario concrete.org',(m&&m.aciUsuario)||(s&&s.aciUsuario));
+  if(s)filas+=row('Cédula',s.cedula)+row('Semestre',s.semestre)+row('Código del capítulo',s.id);
+  const nota=m?'':`<p class="pnote">Para que aparezcan tu foto y tu cargo, un administrador debe registrarte en <b>Directiva</b> con este mismo nombre: <b>${esc(yo.nombre)}</b>.</p>`;
+  abrir(`<div class="mtop"><span class="av" style="background:${colorDe(yo.nombre)};border:3px solid var(--org);width:76px;height:76px">${fu?`<img src="${esc(fu)}" alt="">`:esc(iniciales(yo.nombre))}</span><div><h3>${esc(yo.nombre)}</h3><span class="cargo" style="background:rgba(240,127,18,.25);color:#ffc58f">${esc(m?m.cargo:yo.rol)}</span></div><button class="x" aria-label="Cerrar">×</button></div>
+   <div class="mbd"><div>${filas}</div>${nota}
+   <div class="actions" style="margin-top:16px">${m&&puede('directiva')?'<button class="btn pri" id="pedit">Editar mi ficha</button>':''}<button class="btn" id="ppw">Cambiar contraseña</button><button class="btn" id="pout">Salir</button></div></div>`);
+  $('#mbox').querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>copy(b.dataset.copy)));
+  $('#pedit')?.addEventListener('click',()=>formDir(m));
+  $('#ppw').addEventListener('click',()=>{cerrar();$('#c-actual').value='';mostrarCambio(false)});
+  $('#pout').addEventListener('click',()=>{cerrar();salir('')});
+}
+$('#me').addEventListener('click',miPerfil);
+function renderYo(){if(!yo)return;$('#me-n').textContent=yo.nombre;$('#me-r').textContent=yo.rol;$('#me-av').style.background=colorDe(yo.nombre);
+  const mf=miFicha(),fu=fotoDe(mf);$('#me-av').innerHTML=fu?`<img src="${esc(fu)}" alt="">`:esc(iniciales(yo.nombre));
   const bset=(id,n)=>{$(id).textContent=n?String(n):''};
   bset('#b-socios',socios.length);bset('#b-eventos',eventos.length);bset('#b-asis',evId?asis.length:0);bset('#b-us',usuarios.length);bset('#b-dir',directiva.filter(d=>d.periodo===(perSel||periodos()[0])).length);
   document.querySelectorAll('[data-perm]').forEach(b=>b.hidden=!puede(b.dataset.perm));
@@ -665,7 +694,7 @@ function pedirFotos(){
   if(cargandoFotos||!token)return;
   const falta=directiva.some(d=>d.fotoV&&(!fotos[d.id]||fotos[d.id].v!==d.fotoV));
   if(!falta)return;cargandoFotos=true;
-  call('fotosDirectiva',token).then(f=>{fotos=f||{};cargandoFotos=false;renderDirectiva()}).catch(()=>{cargandoFotos=false});
+  call('fotosDirectiva',token).then(f=>{fotos=f||{};cargandoFotos=false;renderDirectiva();renderYo()}).catch(()=>{cargandoFotos=false});
 }
 const fotoDe=m=>m&&m.fotoV&&fotos[m.id]&&/^data:image\//.test(fotos[m.id].url)?fotos[m.id].url:'';
 function avatar(m,extra=''){const u=fotoDe(m);return `<span class="av"${extra} style="background:${colorDe(m.nombre)}">${u?`<img src="${esc(u)}" alt="">`:esc(iniciales(m.nombre))}</span>`}
@@ -757,7 +786,7 @@ function formDir(m,cargoIni){
     const b=$('#d-save');b.disabled=true;
     const d={id:m.id||'',cargo,periodo:$('#d-periodo').value.trim(),nombre:$('#d-nombre').value,correo:$('#d-correo').value,contacto:$('#d-contacto').value,aciNumero:$('#d-aci').value,aciUsuario:$('#d-usr').value,aciClave:$('#d-pw').value,socio:$('#d-socid').value};
     if(fotoNueva!==undefined)d.foto=fotoNueva;
-    try{const r=await call('guardarDirectivo',token,d);perSel=d.periodo;if(d.foto!==undefined){const nv=(r.directiva.find(x=>x.id===r.directivoGuardado)||{}).fotoV;if(d.foto&&nv)fotos[r.directivoGuardado]={v:nv,url:d.foto};else delete fotos[r.directivoGuardado]}apply(r);toast(nuevo?'Integrante agregado':'Cambios guardados');fichaDir(directiva.find(x=>x.id===r.directivoGuardado))}
+    try{const r=await call('guardarDirectivo',token,d);perSel=d.periodo;if(d.foto!==undefined){const nv=(r.directiva.find(x=>x.id===r.directivoGuardado)||{}).fotoV;if(d.foto&&nv)fotos[r.directivoGuardado]={v:nv,url:d.foto};else delete fotos[r.directivoGuardado]}apply(r);renderYo();toast(nuevo?'Integrante agregado':'Cambios guardados');fichaDir(directiva.find(x=>x.id===r.directivoGuardado))}
     catch(err){const t=errMsg(err);if(t){$('#d-warn').hidden=false;$('#d-warn').textContent=t}b.disabled=false}});
 }
 
